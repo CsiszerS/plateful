@@ -43,7 +43,7 @@ const idb = new Promise(y => { try { const r = indexedDB.open('plateful', 1); r.
 const urls = {};
 async function putPic(id, blob) { try { const c = await toCanvas(blob, 720), b = await new Promise(y => c.toBlob(y, 'image/jpeg', .75)); urls[id] = URL.createObjectURL(b); (await idb)?.transaction('pics', 'readwrite').objectStore('pics').put(b, id); } catch { /* the entry just has no photo */ } }
 async function delPic(id) { if (urls[id]) URL.revokeObjectURL(urls[id]); delete urls[id]; (await idb)?.transaction('pics', 'readwrite').objectStore('pics').delete(id); }
-async function showPics() { for (const im of document.querySelectorAll('[data-pic]')) { const id = im.dataset.pic; if (!urls[id]) { const d = await idb, b = d && await new Promise(y => { const r = d.transaction('pics').objectStore('pics').get(id); r.onsuccess = () => y(r.result); r.onerror = () => y(); }); if (b) urls[id] = URL.createObjectURL(b); } if (urls[id]) { im.src = urls[id]; im.hidden = false; } } }
+async function showPics() { for (const im of document.querySelectorAll('[data-pic]')) { const id = im.dataset.pic; if (!urls[id]) { const d = await idb, b = d && await new Promise(y => { const r = d.transaction('pics').objectStore('pics').get(id); r.onsuccess = () => y(r.result); r.onerror = () => y(); }); if (b) urls[id] = URL.createObjectURL(b); } if (urls[id]) { im.onload = () => { const r = im.naturalHeight / im.naturalWidth; im.classList.toggle('tall', !id.startsWith('body-') && r > 1.7 && r < 1.85); }; im.src = urls[id]; im.hidden = false; /* tall: camera photos from before version 14 have the food near the top */ } } }
 const lastKg = () => num(db.log.filter(e => e.k === 'weight').sort((a, b) => a.date < b.date ? 1 : -1)[0]?.kg) || num(db.body.kg);
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h >= 18 && h < 22 ? 'Dinner' : 'Snacks'; };
 
@@ -264,7 +264,7 @@ const mealSel = () => `<label>Meal<select data-b="meal">${MEALS.map(m => `<optio
 const COOK = { little: ['A little oil', 'pan-cooked or roasted with only a little oil, not deep fried'], deep: ['Deep fried', 'deep fried in oil'], oven: ['Oven or air fryer', 'baked in an oven or air fryer with very little oil'], none: ['No oil', 'cooked without any added oil or butter, such as boiled, steamed or grilled dry'] };
 const cookNow = () => D.cook ?? ai.cook ?? '';
 const cookUI = () => `<div><p class="quiet" style="margin:0 0 7px">How was it cooked?</p><div class="units">${Object.entries(COOK).map(([k, [n]]) => `<button type="button" data-a="cook" data-v="${k}" aria-pressed="${cookNow() === k}">${n}</button>`).join('')}</div></div>`;
-const VERSION = 13;   // keep in step with V in sw.js
+const VERSION = 14;   // keep in step with V in sw.js
 const SHEETS = {
   busy: () => heading(esc(D.msg)) + `<div class="spin"></div><button class="sec" data-a="close">Cancel</button>`,
   photo: () => heading('Your photo') + (picURL ? `<img class="shot" src="${picURL}" alt="The photo you picked">` : '') + `<label>Anything the photo can't show? (optional)<input id="f-hint" data-b="hint" value="${esc(D.hint)}" placeholder="3 pieces of chicken, garlic sauce under it"></label>${cookUI()}${err()}<div class="btns" style="margin:0"><button class="pri" data-a="askphoto">Count it</button><button class="sec" data-a="photo">Different photo</button></div>`,
@@ -456,6 +456,11 @@ let det; async function decode(canvas, hard) {
   const c = document.createElement('canvas'); c.width = canvas.height; c.height = canvas.width; const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(canvas, 0, 0); return go(c);
 }
 function stopCam() { scanRun++; stream?.getTracks().forEach(t => t.stop()); stream = null; }
+// Exactly the part of the camera picture that is visible on screen (the video is centred and cropped)
+function seen(v) {
+  const W = v.videoWidth, H = v.videoHeight, b = v.getBoundingClientRect(), s = b.width && b.height ? Math.max(b.width / W, b.height / H) : 0, w = s ? Math.min(W, b.width / s) : W, h = s ? Math.min(H, b.height / s) : H, c = document.createElement('canvas');
+  c.width = Math.round(w); c.height = Math.round(h); c.getContext('2d').drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, c.width, c.height); return c;
+}
 async function startCam() {
   stopCam(); const run = scanRun; let s;
   try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
@@ -465,7 +470,7 @@ async function startCam() {
   const c = document.createElement('canvas');
   while (run === scanRun) {
     const v = $('#cam');
-    if (D?.mode === 'code' && v?.videoWidth) { const w = v.videoWidth, h = v.videoHeight; c.width = Math.min(960, w); c.height = c.width * (h * .6) / w; c.getContext('2d').drawImage(v, 0, h * .2, w, h * .6, 0, 0, c.width, c.height); let code = ''; try { code = await decode(c); } catch { /* keep trying */ } if (code && run === scanRun && D?.mode === 'code') { const f = document.createElement('canvas'); f.width = v.videoWidth; f.height = v.videoHeight; f.getContext('2d').drawImage(v, 0, 0); scanShot = await new Promise(y => f.toBlob(y, 'image/jpeg', .82)); if (run !== scanRun) return; if (scanShot) setPic(scanShot); navigator.vibrate?.(60); return lookup(code); } }
+    if (D?.mode === 'code' && v?.videoWidth) { const w = v.videoWidth, h = v.videoHeight; c.width = Math.min(960, w); c.height = c.width * (h * .6) / w; c.getContext('2d').drawImage(v, 0, h * .2, w, h * .6, 0, 0, c.width, c.height); let code = ''; try { code = await decode(c); } catch { /* keep trying */ } if (code && run === scanRun && D?.mode === 'code') { const f = seen(v); scanShot = await new Promise(y => f.toBlob(y, 'image/jpeg', .82)); if (run !== scanRun) return; if (scanShot) setPic(scanShot); navigator.vibrate?.(60); return lookup(code); } }
     await new Promise(y => setTimeout(y, 140));
   }
 }
@@ -515,7 +520,7 @@ const A = {
   cam() { navigator.mediaDevices ? startCam() : open('scan', { ...D, err: 'No camera is available here. Choose a photo instead.' }); },
   mode(v) { D.mode = v; D.err = ''; redraw(); }, gallery() { if (D.mode !== 'code' && needKey()) return; pick(D.mode); },
   async torch() { D.lit = !D.lit; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: D.lit }] }); } catch { toast('The light is not available'); } },
-  shutter() { const v = $('#cam'), m = D.mode; if (!v?.videoWidth || (m !== 'code' && needKey())) return; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c.toBlob(b => { if (D?.kind === 'scan') { stopCam(); usePhoto(b, m, {}); } }, 'image/jpeg', .9); },
+  shutter() { const v = $('#cam'), m = D.mode; if (!v?.videoWidth || (m !== 'code' && needKey())) return; const c = seen(v); c.toBlob(b => { if (D?.kind === 'scan') { stopCam(); usePhoto(b, m, {}); } }, 'image/jpeg', .9); },
   unit(v) { const i = v.indexOf(':'), it = D.items[+v.slice(0, i)], u = measures(it).find(x => x.n === v.slice(i + 1)); it.unit = u.n; if (it.p100) { it.count = trim(it.grams / u.g) || 1; setAmount(it); } redraw(); },
   step(v) { const [i, d] = v.split(':').map(Number), it = D.items[i], c = num(it.count), s = it.unit.length < 3 ? (c + d > 200 ? 50 : 10) : .5; it.count = Math.max(it.unit.length < 3 ? 10 : .5, trim(c + d * s)); $(`#i${i}-count`).value = it.count; setAmount(it); if (it.p100) for (const [k] of NUT) $(`#i${i}-${k}`).value = r1(it.n[k]); sums(); },
   exer(v) { if (v === 'tell') { if (!needKey()) open('tell', { text: '' }); } else if (v === 'typed') open('typed', { label: '', kcal: '' }); else { open('work', { act: v === 'more' ? 'Cycling' : v, other: v === 'more', min: 30, eff: 1, kcal: '', sets: [] }); D.kcal = estimate(); redraw(); } },
