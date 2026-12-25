@@ -260,7 +260,7 @@ const blank = (o = {}) => ({ name: '', amount: '1 serving', qty: 1, n: Object.fr
 const heading = t => `<div class="head" style="margin:0"><h2 id="sheet-title">${t}</h2><button data-a="close" aria-label="Close" style="font-size:24px;padding:0;width:44px">×</button></div>`;
 const err = () => D.err ? `<p class="err" role="alert">${esc(D.err)}</p>` : '';
 const mealSel = () => `<label>Meal<select data-b="meal">${MEALS.map(m => `<option ${m === D.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>`;
-const VERSION = 10;   // keep in step with V in sw.js
+const VERSION = 11;   // keep in step with V in sw.js
 const SHEETS = {
   busy: () => heading(esc(D.msg)) + `<div class="spin"></div><button class="sec" data-a="close">Cancel</button>`,
   photo: () => heading('Your photo') + (picURL ? `<img class="shot" src="${picURL}" alt="The photo you picked">` : '') + `<label>Anything the photo can't show? (optional)<input id="f-hint" data-b="hint" value="${esc(D.hint)}" placeholder="fried in oil, half was eaten"></label>${err()}<div class="btns" style="margin:0"><button class="pri" data-a="askphoto">Count it</button><button class="sec" data-a="photo">Different photo</button></div>`,
@@ -360,7 +360,7 @@ async function getModels() {
   return models = j.data.filter(m => !/:batch|-image|lyria/.test(m.id) && m.architecture?.input_modalities?.includes('image') && m.architecture?.output_modalities?.includes('text') && num(m.pricing?.prompt) < 0.00001).map(m => ({ id: m.id, name: m.name, in: +m.pricing.prompt, out: +m.pricing.completion })).filter(m => m.in >= 0).sort((a, b) => a.in - b.in);
 }
 // A short list first; the full one only on request
-const TOP = [['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 (very cheap)'], ['google/gemini-3.8-flash', 'Gemini 3.8 Flash (costs more)'], ['google/gemini-2.5-flash-lite', 'Gemini 2.5 Flash Lite (very cheap)']];
+const TOP = [['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 (very cheap)'], ['google/gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite (cheap)'], ['google/gemini-3.8-flash', 'Gemini 3.8 Flash (costs more)']];
 async function fillModels(all) {
   const s = $('#ai-model'); if (!s) return; const v = s.value; let l = [], ok = true; try { l = await getModels(); } catch { ok = false; }
   if (!s.isConnected) return; s.length = 1; for (const [id, n] of TOP) if (!ok || l.some(m => m.id === id)) s.add(new Option(n, id));
