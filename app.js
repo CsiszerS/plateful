@@ -48,7 +48,7 @@ const lastKg = () => num(db.log.filter(e => e.k === 'weight').sort((a, b) => a.d
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h >= 18 && h < 22 ? 'Dinner' : 'Snacks'; };
 
 /* ---------- views ---------- */
-const ICON = { spark: '<path d="M5 5h14v10h-7l-4 4v-4H5zM12 7.5l.8 1.700 1.700.8-1.700.8-.8 1.700-.8-1.700-1.700-.8 1.700-.8z"/>', send: '<path d="M12 19V6M6 12l6-6 6 6"/>', streak: '<path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 15l2 2 4-5"/>',
+const ICON = { pen: '<path d="M5 19l1-4L16.500 4.500l3 3L9 18zM14 7l3 3"/>', spark: '<path d="M5 5h14v10h-7l-4 4v-4H5zM12 7.5l.8 1.700 1.700.8-1.700.8-.8 1.700-.8-1.700-1.700-.8 1.700-.8z"/>', send: '<path d="M12 19V6M6 12l6-6 6 6"/>', streak: '<path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 15l2 2 4-5"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', bar: '<path d="M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12"/>', txt: '<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>', star: '<path d="M12 4l2.4 5 5.6.8-4 3.900 1 5.500-5-2.700-5 2.700 1-5.500-4-3.900 5.600-.8z"/>', gym: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', tag: '<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>',
   today: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/>', progress: '<path d="M4 19l5-6 4 3 7-9"/>', goals: '<path d="M6 21V4h11l-2 4 2 4H6"/>', settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
@@ -245,13 +245,23 @@ function editPart(field, k, v) {
   fromParts(it); $('#amt').innerHTML = amountUI(it, 0); for (const [q] of NUT) $('#i0-' + q).value = r1(it.n[q]);
 }
 const openPart = i => { const it = D.items[0]; it.parts = partViews(it); fromParts(it); D.part = i; D.pref = structuredClone(it.parts[i]); D.code = ''; D.err = ''; redraw(); };
+// One number on its own screen, next to what is left of that day's goal without this food
+function numCard() {
+  const k = D.k, [, , u] = NUT.find(n => n[0] === k), old = D.back.id && db.log.find(e => e.id === D.back.id), rest = (k === 'kcal' ? budget(date) : db.goals[k]) - total(date)[k] + (old ? num(old.n[k]) * num(old.qty) : 0), un = k === 'kcal' ? '' : ' ' + u, day = date === today() ? 'today' : short(date);
+  return `${ring(k, num(D.val), Math.max(rest, .01), NUT.find(n => n[0] === k)[3])}<span><b>${r1(num(D.val))}${un}</b><small>${rest > 0 ? `Out of ${r0(rest)}${un} left ${day}` : `Nothing left ${day}`}</small></span>`;
+}
+function setNum() {
+  const v = num(D.val), k = D.k, back = D.back, it = back.items[0]; if (!/^\s*\d+([.,]\d+)?\s*$/.test(D.val) || v > 20000) { D.err = 'Enter a number, such as 236.'; return redraw(); }
+  if (String(D.val) !== String(D.was)) { if (it.p100 && num(it.grams)) { it.n[k] = v; it.p100[k] = v * 100 / it.grams; } else it.n[k] = v / (num(it.qty) || 1); }
+  back.err = ''; open('review', back); sheet.scrollTop = D.y || 0;
+}
 function foodPage() {
   const it = D.items[0], img = it.pic ? `<img data-pic="${esc(it.pic)}" alt="Your photo" hidden>` : (D.src?.photo || D.shot) && picURL ? `<img src="${picURL}" alt="Your photo">` : '';
-  const tile = k => { const [, l, u] = NUT.find(n => n[0] === k); return `<div class="tile" style="--c:${COL[k] || 'var(--other)'}">${ic(k === 'satfat' ? 'fat' : k)}<span><small>${l}</small><b id="t-${k}" data-u="${u}"></b></span></div>`; };
+  const tile = k => { const [, l, u] = NUT.find(n => n[0] === k); return `<button class="tile" data-a="num" data-v="${k}" style="--c:${COL[k] || 'var(--other)'}">${ic(k === 'satfat' ? 'fat' : k)}<span><small>${l}</small><b id="t-${k}" data-u="${u}"></b></span></button>`; };
   return `<div class="ph ${img ? '' : 'none'}">${ic(it.p100 && !it.ai ? 'bar' : 'kcal')}${img}<button data-a="close" aria-label="Back">${ic('back')}</button><i class="grab"></i><button class="fixtop" data-a="fix">${ic('spark')}Fix with AI</button></div><div class="pbody"><div class="ptop"><span class="chip">${it.t ? new Date(it.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'New'}</span><select data-b="meal" aria-label="Meal">${MEALS.map(m => `<option ${m === D.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
   <div class="head" style="margin:0"><h2 id="sheet-title">${esc(it.name)}</h2><button class="star" data-a="fav" aria-pressed="${!!it.fav}" aria-label="Save this food">${ic('star')}</button></div>${D.note ? `<p class="note">${esc(D.note)}</p>` : ''}
   ${D.id && sames(db.log.find(x => x.id === D.id)).length ? '<button class="sec" data-a="join">Combine everything from this photo</button>' : ''}<h3>Measure</h3><div id="amt">${amountUI(it, 0)}</div>
-  <div class="tile big1">${ic('kcal')}<span><small>Calories</small><b id="t-kcal" data-u=""></b></span></div><div class="tiles">${['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].map(tile).join('')}</div><div id="warn"></div>${partsUI(it)}
+  <button class="tile big1" data-a="num" data-v="kcal">${ic('kcal')}<span><small>Calories</small><b id="t-kcal" data-u=""></b></span>${ic('pen')}</button><div class="tiles">${['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].map(tile).join('')}</div><div id="warn"></div>${partsUI(it)}
   <details><summary>Edit name and numbers</summary><label>Name<input id="i0-name" data-b="items.0.name" value="${esc(it.name)}"></label><p class="quiet" style="margin:10px 0 6px">${it.p100 ? 'For the amount above' : 'For one serving'}</p>${numberInputs(it, 0)}</details>
   ${D.id ? `<div class="btns" style="margin:0">${date !== today() ? '<button class="sec" data-a="copy">Copy to today</button>' : ''}<button class="bad" data-a="del">Delete</button></div>` : `<button class="sec" data-a="additem">Add another food</button>${D.sep ? '<button class="sec" data-a="apart">Log as separate foods</button>' : ''}`}${saveUI()}</div>`;
 }
@@ -265,7 +275,7 @@ const mealSel = () => `<label>Meal<select data-b="meal">${MEALS.map(m => `<optio
 const COOK = { little: ['A little oil', 'pan-cooked or roasted with only a little oil, not deep fried'], deep: ['Deep fried', 'deep fried in oil'], oven: ['Oven or air fryer', 'baked in an oven or air fryer with very little oil'], none: ['No oil', 'cooked without any added oil or butter, such as boiled, steamed or grilled dry'] };
 const cookNow = () => D.cook ?? ai.cook ?? '';
 const cookUI = () => `<div><p class="quiet" style="margin:0 0 7px">How was it cooked?</p><div class="units">${Object.entries(COOK).map(([k, [n]]) => `<button type="button" data-a="cook" data-v="${k}" aria-pressed="${cookNow() === k}">${n}</button>`).join('')}</div></div>`;
-const VERSION = 15;   // keep in step with V in sw.js
+const VERSION = 16;   // keep in step with V in sw.js
 const SHEETS = {
   busy: () => heading(esc(D.msg)) + `<div class="spin"></div><button class="sec" data-a="close">Cancel</button>`,
   photo: () => heading('Your photo') + (picURL ? `<img class="shot" src="${picURL}" alt="The photo you picked">` : '') + `<label>Anything the photo can't show? (optional)<input id="f-hint" data-b="hint" value="${esc(D.hint)}" placeholder="3 pieces of chicken, garlic sauce under it"></label>${cookUI()}${err()}<div class="btns" style="margin:0"><button class="pri" data-a="askphoto">Count it</button><button class="sec" data-a="photo">Different photo</button></div>`,
@@ -276,6 +286,7 @@ const SHEETS = {
   ${D.mode === 'code' ? `<form id="codeform" class="find"><input id="f-code" data-b="code" inputmode="numeric" aria-label="Barcode number" placeholder="Or type the number" value="${esc(D.code)}"><button class="sec">Look up</button></form>` : `<div class="btns" style="margin:0"><button class="sec" data-a="describe">Describe it</button><button class="sec" data-a="manual">Type numbers</button></div>`}`,
   missing: () => heading('Not in the food database') + `<p>Barcode ${esc(D.code)} ${esc(D.why)} Photograph the nutrition table on the pack, or type the numbers in. The app will remember this product next time.</p><div class="btns" style="margin:0"><button class="pri" data-a="labelpic">Photograph the table</button><button class="sec" data-a="typecode">Type it in</button></div>`,
   review: () => D.items.length === 1 && !D.plain ? foodPage() : heading('Check and save') + (D.src?.photo && picURL ? `<img class="shot wide" src="${picURL}" alt="Your photo">` : '') + (D.note ? `<p class="note">${esc(D.note)}</p>` : '') + D.items.map((it, i) => `<div class="item"><label>Food<input id="i${i}-name" data-b="items.${i}.name" value="${esc(it.name)}"></label>${amountUI(it, i)}${numberInputs(it, i)}${D.items.length > 1 ? `<button class="bad" data-a="drop" data-v="${i}" style="justify-self:start;padding-left:0">Remove</button>` : ''}</div>`).join('') + `<div id="warn"></div><div class="tot"><span id="macros"></span><span class="num" id="tot"></span></div>${mealSel()}${D.items.length > 1 ? '<button class="sec" data-a="combine">Combine into one food</button>' : ''}<button class="sec" data-a="additem">Add another food</button>${saveUI()}`,
+  num: () => { const [, l, u] = NUT.find(n => n[0] === D.k); return `<form id="numform" class="numed"><div class="camtop"><button type="button" data-a="numback" aria-label="Back to the food">${ic('back')}</button><h2 id="sheet-title">Edit ${l.toLowerCase()}</h2></div><div class="card" id="numcard">${numCard()}</div><label>${l}${D.k === 'kcal' ? '' : ', ' + u}<input id="f-num" data-b="val" inputmode="decimal" autocomplete="off" value="${esc(D.val)}"></label>${err()}<div class="btns" style="margin:0"><button type="button" class="sec" data-a="revert">Revert</button><button class="pri">Done</button></div></form>`; },
   fix: () => `<div class="camtop"><button data-a="fixback" aria-label="Back to the food">${ic('back')}</button><h2 id="sheet-title">Fix with AI</h2></div><p class="quiet">${esc(D.items.map(i => i.name).join(', '))}: <b id="fixkcal">${r0(kcalOf(D.items))} kcal</b></p>
   <div class="chat" aria-live="polite">${D.chat.length ? D.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.text)}${m.diff ? `<b>${esc(m.diff)}</b>` : ''}</div>`).join('') : `<div class="msg">What should I change?</div><div class="units">${['I only ate half', 'It was the sugar-free one', 'You missed the sauce'].map(t => `<button data-a="fixtry" data-v="${t}">${t}</button>`).join('')}</div>`}${D.busy ? '<div class="msg">Checking...<div class="spin" style="margin-top:8px"></div></div>' : ''}</div>${err()}
   <form id="fixform" class="find"><input id="f-fix" data-b="text" autocomplete="off" aria-label="Your message" placeholder="Write what's wrong" value="${esc(D.text)}"><button class="pri" aria-label="Send" ${D.busy ? 'disabled' : ''}>${ic('send')}</button></form>${D.changed && !D.busy ? '<button class="pri" data-a="fixuse">Use this</button>' : ''}`,
@@ -308,7 +319,7 @@ function hits() {
 }
 function open(kind, d) {
   if (kind !== 'scan') stopCam();
-  D = { ...d, kind }; if (kind === 'review') D.items.forEach(prep); sheet.innerHTML = '<div class="in">' + SHEETS[kind]() + '</div>'; if (!sheet.open) { lockY = scrollY; document.body.style.top = -lockY + 'px'; document.documentElement.classList.add('lock'); sheet.showModal(); } sheet.scrollTop = 0; sheet.classList.toggle('dark', kind === 'scan'); sheet.classList.toggle('drop', kind === 'score'); sheet.classList.toggle('page', kind === 'fix' || kind === 'review' && D.items.length === 1 && !D.plain); sums(); showPics();
+  D = { ...d, kind }; if (kind === 'review') D.items.forEach(prep); sheet.innerHTML = '<div class="in">' + SHEETS[kind]() + '</div>'; if (!sheet.open) { lockY = scrollY; document.body.style.top = -lockY + 'px'; document.documentElement.classList.add('lock'); sheet.showModal(); } sheet.scrollTop = 0; sheet.classList.toggle('dark', kind === 'scan'); sheet.classList.toggle('drop', kind === 'score'); sheet.classList.toggle('page', kind === 'fix' || kind === 'num' || kind === 'review' && D.items.length === 1 && !D.plain); sums(); showPics();
   if (kind === 'scan' && stream && D.live) { const v = $('#cam'); v.srcObject = stream; v.play().catch(() => {}); }
 }
 const redraw = () => { const y = sheet.scrollTop; open(D.kind, D); sheet.scrollTop = y; };
@@ -332,12 +343,13 @@ function shut() {
     const p = g; g = null; if (!p?.on) return; const go = e.type === 'touchend' && (p.d > 120 || (p.d > 40 && p.d / (e.timeStamp - p.at) > .6));
     sheet.style.transition = calm.matches ? 'none' : 'transform .18s ease-out'; sheet.style.transform = go ? `translateY(${p.up ? '-' : ''}100%)` : '';
     if (!go) return; const was = D;
-    setTimeout(() => { if (D !== was || !D) return; sheet.style.transition = 'none'; if (was.kind === 'fix') { sheet.style.transform = ''; return A.fixback(); } shut(); if (was.kind === 'review' && !was.id) toast('Closed without adding', () => { open('review', was); }); }, calm.matches ? 0 : 180);
+    setTimeout(() => { if (D !== was || !D) return; sheet.style.transition = 'none'; if (was.kind === 'fix' || was.kind === 'num') { sheet.style.transform = ''; return was.kind === 'fix' ? A.fixback() : A.numback(); } shut(); if (was.kind === 'review' && !was.id) toast('Closed without adding', () => { open('review', was); }); }, calm.matches ? 0 : 180);
   };
   sheet.addEventListener('touchend', done); sheet.addEventListener('touchcancel', done);
 }
 sheet.addEventListener('close', () => { if (D && !sheet.open) shut(); });
 function sums() {
+  if (D?.kind === 'num') { $('#numcard').innerHTML = numCard(); return; }
   if (D?.kind !== 'review') return; const t = k => D.items.reduce((s, i) => s + num(i.n[k]) * num(i.qty), 0);
   if ($('#tot')) { $('#tot').textContent = r0(t('kcal')) + ' kcal'; $('#macros').textContent = `${r0(t('protein'))} g protein, ${r0(t('carbs'))} g carbs, ${r0(t('fat'))} g fat`; }
   for (const [k] of NUT) { const e = $('#t-' + k); if (e) e.textContent = r0(t(k)) + (e.dataset.u ? ' ' + e.dataset.u : ''); }
@@ -559,6 +571,8 @@ const A = {
   edit(v) { open('review', editing(db.log.find(e => e.id === v))); }, useagain(v) { const e = editing(db.log.find(x => x.id === v)); delete e.items[0].pic; delete e.items[0].t; open('review', { ...e, id: '', meal: mealNow() }); },
   async allmodels() { await fillModels(true); toast('The full list is now in AI model'); },
   allfoods() { D.all = !D.all; $('#hits').innerHTML = hits(); },
+  num(k) { const it = D.items[0], was = String(r1(num(it.n[k]) * num(it.qty))); D.y = sheet.scrollTop; open('num', { back: D, k, val: was, was }); const f = $('#f-num'); f.focus(); f.select(); },
+  numback() { const b = D.back; open('review', b); sheet.scrollTop = b.y || 0; }, revert() { D.val = D.was; D.err = ''; redraw(); $('#f-num').focus(); },
   cook(v) { D.cook = cookNow() === v ? '' : v; const y = sheet.scrollTop; redraw(); sheet.scrollTop = y; },
   apart() { D.items = D.sep; D.sep = null; D.part = undefined; redraw(); }, part(v) { openPart(+v); }, partok() { D.part = undefined; redraw(); },
   addpart() { const it = D.items[0]; if (!num(it.grams)) { D.err = 'Set the amount first.'; return redraw(); } it.parts = it.parts ? partViews(it) : [{ name: it.name, g: it.grams, n: { ...it.n } }]; it.ai = 1; it.parts.push({ name: '', g: 0, n: Object.fromEntries(NUT.map(([k]) => [k, 0])) }); openPart(it.parts.length - 1); $('[data-b="pt.name"]')?.focus(); },
@@ -595,6 +609,7 @@ $('#restore').addEventListener('change', async e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const v = i => $('#' + i).value;
+  if (e.target.id === 'numform') setNum();
   if (e.target.id === 'fixform') sendFix(D.text);
   if (e.target.id === 'dbform') search();
   if (e.target.id === 'codeform') { scanShot = null; lookup(D.code); }
