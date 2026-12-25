@@ -138,3 +138,4 @@ html.lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden}dialog{o
 button.tile{background:none;text-align:left;font-weight:400;width:100%;min-width:0}.big1 .ic:last-child{width:22px;height:22px;margin-left:auto;color:var(--soft)}
 .page .in:has(.numed){padding:max(16px,env(safe-area-inset-top)) 18px 20px;grid-template-rows:none;align-content:start}.numed{display:grid;gap:20px}#numcard{display:flex;gap:18px;align-items:center;padding:16px 18px}#numcard>:first-child{flex:none;width:76px;height:76px}#numcard b{display:block;font-size:20px}#numcard small{color:var(--soft);font-size:15px}#f-num{font-size:22px;font-weight:600;min-height:56px}
 .numed .btns>*{flex:1 1 0}button.big1{padding:14px 18px;gap:16px}button.big1 b{font-size:34px}button.big1>.ic:first-child{width:32px;height:32px}
+.remind{margin-bottom:18px;padding:16px;border-radius:18px}.remind p{margin:4px 0 0}.remind .btns{margin-top:12px}
